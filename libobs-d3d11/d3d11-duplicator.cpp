@@ -43,32 +43,44 @@ void gs_duplicator::Start()
 	if (!get_monitor(device, idx, output.Assign()))
 		throw "Invalid monitor index";
 
-	hr = output->QueryInterface(IID_PPV_ARGS(output5.Assign()));
 	hdr = false;
 	sdr_white_nits = 80.f;
+
+	hr = output->QueryInterface(IID_PPV_ARGS(output5.Assign()));
+	bool fallback = true;
+
 	if (SUCCEEDED(hr)) {
-		constexpr DXGI_FORMAT supportedFormats[]{
+		constexpr DXGI_FORMAT formats[] = {
 			DXGI_FORMAT_R16G16B16A16_FLOAT,
 			DXGI_FORMAT_B8G8R8A8_UNORM,
 		};
-		hr = output5->DuplicateOutput1(device->device, 0, _countof(supportedFormats), supportedFormats,
-					       duplicator.Assign());
-		if (FAILED(hr))
-			throw HRError("Failed to DuplicateOutput1", hr);
-		DXGI_OUTPUT_DESC desc;
-		if (SUCCEEDED(output->GetDesc(&desc))) {
-			gs_monitor_color_info info = device->GetMonitorColorInfo(desc.Monitor);
-			hdr = info.hdr;
-			sdr_white_nits = (float)info.sdr_white_nits;
+		hr = output5->DuplicateOutput1(device->device, 0, _countof(formats), formats, duplicator.Assign());
+
+		if (SUCCEEDED(hr)) {
+			fallback = false;
+
+			DXGI_OUTPUT_DESC desc;
+			if (SUCCEEDED(output->GetDesc(&desc))) {
+				gs_monitor_color_info info = device->GetMonitorColorInfo(desc.Monitor);
+				hdr = info.hdr;
+				sdr_white_nits = (float)info.sdr_white_nits;
+			}
+		} else if (hr != DXGI_ERROR_UNSUPPORTED) {
+			throw HRError("output5->DuplicateOutput1 failed", hr);
+		} else {
+			blog(LOG_INFO,
+			     "output5->DuplicateOutput1 unsupported, falling back to output1->DuplicateOutput");
 		}
-	} else {
+	}
+
+	if (fallback) {
 		hr = output->QueryInterface(IID_PPV_ARGS(output1.Assign()));
 		if (FAILED(hr))
 			throw HRError("Failed to query IDXGIOutput1", hr);
 
 		hr = output1->DuplicateOutput(device->device, duplicator.Assign());
 		if (FAILED(hr))
-			throw HRError("Failed to DuplicateOutput", hr);
+			throw HRError("Failed to output1->DuplicateOutput", hr);
 	}
 }
 
