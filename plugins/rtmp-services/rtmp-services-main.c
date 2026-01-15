@@ -110,10 +110,10 @@ bool obs_module_load(void)
 	char update_url[128];
 	snprintf(update_url, sizeof(update_url), "%s/v%d", RTMP_SERVICES_URL, RTMP_SERVICES_FORMAT_VERSION);
 
-	if (cache_dir) {
+	/*if (cache_dir) {
 		update_info = update_info_create(RTMP_SERVICES_LOG_STR, module_name.array, update_url, local_dir,
 						 cache_dir, confirm_service_file, NULL);
-	}
+	}*/
 
 	load_twitch_data();
 	load_amazon_ivs_data();
